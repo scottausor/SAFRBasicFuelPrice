@@ -4,13 +4,15 @@ BFP Diesel routine — run this.
   Step 1  Find the last date in 'BFP - Diesel.xlsx'
   Step 2  Scrape CEF daily prices from the next weekday up to today
   Step 3  Append the new rows to the workbook
-  Step 4  Generate the charts into Graph/ (file names start with today's date)
+  Step 4  Analysis: gap model and next month's projection (printed)
+  Step 5  Generate the charts into Graph/ (file names start with today's date)
 
 Usage:
     python main.py                 # full routine
     python main.py --dry-run       # scrape and print, don't write the workbook
-    python main.py --graphs-only   # skip scraping, just redraw the charts
-    python main.py --no-graphs     # update the workbook only
+    python main.py --graphs-only   # skip scraping, just redo analysis and charts
+    python main.py --no-graphs     # update the workbook and print the analysis only
+    python main.py --styles        # also save a sheet comparing the projection styles
     python main.py --end 2026-10-31
 """
 import argparse
@@ -19,6 +21,7 @@ import sys
 from datetime import date, datetime, timedelta
 
 import scraper
+import analysis
 import graphs
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -55,9 +58,22 @@ def update_workbook(end, dry_run):
           f'(backup: {os.path.relpath(backup, HERE)})')
 
 
-def make_graphs():
-    print(f'Step 4  Generating charts → {os.path.relpath(GRAPH_DIR, HERE)}/')
-    graphs.generate_all(WORKBOOK, GRAPH_DIR)
+def run_analysis():
+    print('Step 4  Analysis')
+    df = analysis.load_data(WORKBOOK)
+    gm = analysis.gap_model(df)
+    proj = analysis.projection(df, gm)
+    for line in analysis.summary(df, gm, proj):
+        print(f'        {line}')
+    return df, gm, proj
+
+
+def make_graphs(df, gm, proj, styles_sheet=False):
+    print(f'Step 5  Generating charts → {os.path.relpath(GRAPH_DIR, HERE)}/')
+    graphs.generate_all(df, gm, proj, GRAPH_DIR)
+    if styles_sheet:
+        fig = graphs.projection_styles_sheet(df, gm, proj)
+        graphs.save(fig, GRAPH_DIR, date.today().isoformat(), 'Projection_Styles.png')
 
 
 def main():
@@ -67,6 +83,7 @@ def main():
     ap.add_argument('--dry-run', action='store_true', help="scrape and print, don't write")
     ap.add_argument('--graphs-only', action='store_true', help='skip scraping')
     ap.add_argument('--no-graphs', action='store_true', help='skip chart generation')
+    ap.add_argument('--styles', action='store_true', help='save the projection styles sheet')
     args = ap.parse_args()
 
     os.chdir(HERE)
@@ -74,8 +91,9 @@ def main():
 
     if not args.graphs_only:
         update_workbook(end, args.dry_run)
+    df, gm, proj = run_analysis()
     if not args.no_graphs:
-        make_graphs()
+        make_graphs(df, gm, proj, args.styles)
     print('\nDone.')
 
 

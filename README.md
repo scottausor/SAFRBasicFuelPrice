@@ -23,7 +23,8 @@ One run:
 ```
 python main.py --dry-run       # scrape and print, don't write the workbook
 python main.py --graphs-only   # just redraw the charts
-python main.py --no-graphs     # update the workbook only
+python main.py --no-graphs     # update the workbook and print the analysis only
+python main.py --styles        # also save a sheet comparing the projection styles
 python main.py --end 2026-10-31
 ```
 
@@ -33,9 +34,10 @@ Close the workbook in Excel before running.
 
 | File | What it holds |
 |---|---|
-| `main.py` | The routine, step by step: find last row → scrape → append → charts |
+| `main.py` | The routine, step by step: find last row → scrape → append → analysis → charts |
 | `scraper.py` | Scraping the CEF daily PDFs; reading the workbook's last row and appending rows |
-| `graphs.py` | Data loading, the gap model and the charts |
+| `analysis.py` | Gap model (historical and 3-month) and next month's projection |
+| `graphs.py` | The charts and the projection drawing styles |
 | `BFP - Diesel.xlsx` | Price history since July 2024 (Sheet1) |
 | `Graph/` | Chart output, one dated set per run (not committed) |
 | `backups/` | Copy of the workbook from before each append (not committed) |
@@ -65,10 +67,10 @@ Each CEF daily PDF has a **BASIC FUEL PRICE** row and a **WHOLESALE PRICE** row 
 |---|---|
 | Chart 1 / 2 | Seasonal: BFP vs wholesale for Diesel 0.05% and 0.005%, previous year vs current year |
 | Chart 6 | Monthly gap: Gauteng 10C minus the month's average BFP, with mean, median and ±1 std band |
-| Chart 7 | BFP and Gauteng 10C history, plus next month's implied pump price (high / mid / low from the last 30 days of BFP, plus the average gap) |
+| Chart 7 | BFP and Gauteng 10C history, plus next month's implied pump price: high and low BFP of the last 30 days and the month-to-date average BFP (mid), plus the average gap of the last 3 complete months. The look is set by `PROJECTION_STYLE` in `graphs.py`; `python main.py --styles` saves a sheet comparing them |
 | Chart 8 | Implied price (BFP + average gap) against the actual Gauteng 10C |
 
-Months with an abnormal gap are left out of the baseline via `EXCLUDED_MONTHS` in `graphs.py`
+Months with an abnormal gap are left out of the baseline via `EXCLUDED_MONTHS` in `analysis.py`
 (currently March 2026).
 
 ![Monthly gap history](docs/gap.png)
