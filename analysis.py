@@ -9,9 +9,10 @@ Two gap measures are kept:
 
 The projection adds the recent gap to three BFP levels, giving next month's implied
 Gauteng 10C price for each scenario:
-  High   highest BFP of the last 30 days
-  Mid    average BFP month-to-date (the current month so far)
-  Low    lowest BFP of the last 30 days
+  High   highest BFP month-to-date
+  Mid    average BFP month-to-date
+  Low    lowest BFP month-to-date
+(month-to-date = the month of the latest data point, so far)
 """
 import pandas as pd
 
@@ -22,7 +23,6 @@ WS_005  = 'Wholesale DIESEL 0.005%'
 
 GAP_WINDOW = 3                  # months in the recent-gap average
 EXCLUDED_MONTHS = ['2026-03']   # abnormal months left out of every gap average (Mar 2026 conflict spike)
-BFP_LOOKBACK_DAYS = 30          # BFP window for the high / mid / low scenarios
 
 
 def load_data(path):
@@ -71,7 +71,6 @@ def projection(df, gm, gap=None):
     """
     gap = gm['recent'] if gap is None else gap
     last_date = df['Date'].max()
-    bfp = df[df['Date'] > last_date - pd.Timedelta(days=BFP_LOOKBACK_DAYS)][BFP_05]
     mtd = df[df['YearMonth'] == last_date.to_period('M')][BFP_05]
 
     start = (last_date + pd.offsets.MonthBegin(1)).normalize()
@@ -87,12 +86,12 @@ def projection(df, gm, gap=None):
         'mtd_label': f"{last_date:%b} MTD",
         'mtd_days': len(mtd),
         'scenarios': [
-            {'name': 'High', 'basis': f'{BFP_LOOKBACK_DAYS}-day high',
-             'bfp': bfp.max(), 'value': bfp.max() + gap},
+            {'name': 'High', 'basis': f"{last_date:%b} MTD high",
+             'bfp': mtd.max(), 'value': mtd.max() + gap},
             {'name': 'Mid', 'basis': f"{last_date:%b} MTD avg",
              'bfp': mtd.mean(), 'value': mtd.mean() + gap},
-            {'name': 'Low', 'basis': f'{BFP_LOOKBACK_DAYS}-day low',
-             'bfp': bfp.min(), 'value': bfp.min() + gap},
+            {'name': 'Low', 'basis': f"{last_date:%b} MTD low",
+             'bfp': mtd.min(), 'value': mtd.min() + gap},
         ],
     }
 

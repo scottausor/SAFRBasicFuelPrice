@@ -146,7 +146,7 @@ def _proj_candle(ax, proj, df):
               zorder=4, label=f"±1 std ({proj['std']:,.0f} c/L)")
     ax.bar(x, hi['value'] - lo['value'], bottom=lo['value'], width=w * 2, color=BLUE,
            alpha=0.35, edgecolor=BLUE, zorder=5,
-           label=f"{proj['label']} range ({hi['basis']} / {lo['basis']} BFP): "
+           label=f"{proj['label']} range ({proj['mtd_label']} high / low BFP {lo['bfp']:,.0f} – {hi['bfp']:,.0f}): "
                  f"{lo['value']:,.0f} – {hi['value']:,.0f} c/L")
     ax.hlines(mid['value'], x - w, x + w, colors=CHARCOAL, lw=2.4, zorder=6,
               label=_label(proj, mid))
