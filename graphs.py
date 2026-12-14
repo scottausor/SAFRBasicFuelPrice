@@ -76,7 +76,7 @@ def save(fig, out_dir, stamp, name):
     path = os.path.join(out_dir, f'{stamp}_{name}')
     fig.savefig(path, dpi=DPI, bbox_inches='tight', facecolor=fig.get_facecolor())
     plt.close(fig)
-    print(f'  Saved → {os.path.relpath(path)}')
+    print(f'        Saved → {os.path.relpath(path)}')
     return path
 
 
@@ -328,8 +328,11 @@ def implied_chart(df, gm):
 # ══════════════════════════════════════════════════════════════════════════════
 # Generate everything
 # ══════════════════════════════════════════════════════════════════════════════
-def generate_all(df, gm, proj, out_dir, stamp=None):
-    """Build every chart into out_dir. Returns the saved paths."""
+def generate_all(df, gm, proj, out_dir, stamp=None, styles_sheet=False):
+    """Build every chart into out_dir (plus the projection styles sheet if asked).
+
+    Returns the saved paths.
+    """
     stamp = stamp or date.today().isoformat()
     charts = [
         ('Chart1_Seasonal_Diesel_005pct.png',
@@ -342,4 +345,6 @@ def generate_all(df, gm, proj, out_dir, stamp=None):
         ('Chart7_BFP_G10C_Projection.png', projection_chart(df, gm, proj)),
         ('Chart8_Implied_vs_Actual_G10C.png', implied_chart(df, gm)),
     ]
+    if styles_sheet:
+        charts.append(('Projection_Styles.png', projection_styles_sheet(df, gm, proj)))
     return [save(fig, out_dir, stamp, name) for name, fig in charts]

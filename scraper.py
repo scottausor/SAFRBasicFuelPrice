@@ -49,7 +49,7 @@ def fetch_pdf_text(day):
             with pdfplumber.open(io.BytesIO(r.content)) as pdf:
                 return pdf.pages[0].extract_text() or None
         except Exception as e:
-            print(f"  ! {day}: {e}")
+            print(f"        ! {day}: {e}")
     return None
 
 
@@ -94,7 +94,7 @@ def scrape_range(start, end, wholesale_05=None, wholesale_005=None, pause=0.2):
         if wholesale:
             wholesale_05, wholesale_005 = wholesale[0], wholesale[1]
         if not bfp:
-            print(f"  {day}  no BFP published")
+            print(f"        {day}  no BFP published")
             continue
         note = "" if wholesale else "  (wholesale carried forward)"
         records.append({
@@ -102,7 +102,7 @@ def scrape_range(start, end, wholesale_05=None, wholesale_005=None, pause=0.2):
             "P95": bfp[0], "P93": bfp[1], "D005": bfp[2], "D0005": bfp[3], "ILL": bfp[4],
             "WD005": wholesale_05, "WD0005": wholesale_005,
         })
-        print(f"  {day}  D0.05% {bfp[2]:>9.3f}  D0.005% {bfp[3]:>9.3f}  "
+        print(f"        {day}  D0.05% {bfp[2]:>9.3f}  D0.005% {bfp[3]:>9.3f}  "
               f"Wholesale {wholesale_05} / {wholesale_005}{note}")
         time.sleep(pause)
     return records
@@ -223,3 +223,36 @@ def append_rows(path, records, backup_dir):
         os.remove(tmp)
         raise
     return last["row"] + 1, r, backup
+
+
+# ══════════════════════════════════════════════════════════════════════════════
+# Routine steps (called by main.py)
+# ══════════════════════════════════════════════════════════════════════════════
+def scrape_since(last, end):
+    """Scrape every weekday after the workbook's last date up to `end`."""
+    start = last['date'] + timedelta(days=1)
+    if start > end:
+        print('        Already up to date.')
+        return []
+    print(f'        Weekdays {start} → {end}')
+    records = scrape_range(start, end, last['wholesale_05'], last['wholesale_005'])
+    if not records:
+        print('        Nothing new to add.')
+    return records
+
+
+def save_records(path, records, backup_dir, dry_run=False):
+    """Append the scraped rows to the workbook (or just report them on a dry run)."""
+    if not records:
+        print('        Nothing to append.')
+        return
+    if dry_run:
+        print(f'        Dry run: {len(records)} row(s) would be appended. Nothing written.')
+        return
+    try:
+        first, lastrow, backup = append_rows(path, records, backup_dir)
+    except PermissionError:
+        raise SystemExit(f"        Can't write the workbook: close '{os.path.basename(path)}' "
+                         f"in Excel and run again.")
+    print(f'        Appended {len(records)} row(s) → rows {first}-{lastrow}  '
+          f'(backup: {os.path.basename(backup)})')

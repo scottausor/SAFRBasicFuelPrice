@@ -120,3 +120,13 @@ def summary(df, gm, proj):
         lines.append(f"  {s['name']:<4} BFP {s['bfp']:,.0f} ({s['basis']}) + gap {proj['gap']:,.0f}"
                      f" = {s['value']:,.0f} c/L")
     return lines
+
+
+def run(path):
+    """Load the workbook, build the gap model and projection, print the summary."""
+    df = load_data(path)
+    gm = gap_model(df)
+    proj = projection(df, gm)
+    for line in summary(df, gm, proj):
+        print(f'        {line}')
+    return df, gm, proj

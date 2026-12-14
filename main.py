@@ -1,11 +1,10 @@
 """
 BFP Diesel routine — run this.
 
-  Step 1  Find the last date in 'BFP - Diesel.xlsx'
-  Step 2  Scrape CEF daily prices from the next weekday up to today
-  Step 3  Append the new rows to the workbook
-  Step 4  Analysis: gap model and next month's projection (printed)
-  Step 5  Generate the charts into Graph/ (file names start with today's date)
+Step by step; every function lives in its own module:
+  scraper.py   scraping the CEF PDFs and writing to the workbook   (steps 1–3)
+  analysis.py  gap model and next month's projection               (step 4)
+  graphs.py    charts                                              (step 5)
 
 Usage:
     python main.py                 # full routine
@@ -17,85 +16,49 @@ Usage:
 """
 import argparse
 import os
-import sys
-from datetime import date, datetime, timedelta
+from datetime import date, datetime
 
 import scraper
 import analysis
 import graphs
 
+# ── Settings ─────────────────────────────────────────────────────────────────
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKBOOK = os.path.join(HERE, 'BFP - Diesel.xlsx')
 BACKUP_DIR = os.path.join(HERE, 'backups')
 GRAPH_DIR = os.path.join(HERE, 'Graph')
 
+ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+ap.add_argument('--end', help='last date to scrape, YYYY-MM-DD (default: today)')
+ap.add_argument('--dry-run', action='store_true', help="scrape and print, don't write")
+ap.add_argument('--graphs-only', action='store_true', help='skip scraping')
+ap.add_argument('--no-graphs', action='store_true', help='skip chart generation')
+ap.add_argument('--styles', action='store_true', help='save the projection styles sheet')
+args = ap.parse_args()
 
-def update_workbook(end, dry_run):
-    # Step 1 — where the workbook stops
+END = datetime.strptime(args.end, '%Y-%m-%d').date() if args.end else date.today()
+os.chdir(HERE)
+
+if not args.graphs_only:
+    # ── Step 1  Where the workbook stops ─────────────────────────────────────
     last = scraper.last_row(WORKBOOK)
-    start = last['date'] + timedelta(days=1)
     print(f"Step 1  Workbook last row: {last['row']} ({last['date']})")
-    if start > end:
-        print('        Already up to date.')
-        return
 
-    # Step 2 — scrape the missing days
-    print(f'Step 2  Scraping weekdays {start} → {end}')
-    records = scraper.scrape_range(start, end, last['wholesale_05'], last['wholesale_005'])
-    if not records:
-        print('        Nothing new to add.')
-        return
+    # ── Step 2  Scrape the missing weekdays from CEF ─────────────────────────
+    print('Step 2  Scraping CEF daily prices')
+    records = scraper.scrape_since(last, END)
 
-    # Step 3 — append to the workbook
-    if dry_run:
-        print(f'Step 3  Dry run: {len(records)} row(s) would be appended. Nothing written.')
-        return
-    try:
-        first, lastrow, backup = scraper.append_rows(WORKBOOK, records, BACKUP_DIR)
-    except PermissionError:
-        sys.exit("Step 3  Can't write the workbook: close 'BFP - Diesel.xlsx' in Excel and run again.")
-    print(f'Step 3  Appended {len(records)} row(s) → rows {first}-{lastrow}  '
-          f'(backup: {os.path.relpath(backup, HERE)})')
+    # ── Step 3  Append the new rows to the workbook ──────────────────────────
+    print('Step 3  Updating the workbook')
+    scraper.save_records(WORKBOOK, records, BACKUP_DIR, dry_run=args.dry_run)
 
+# ── Step 4  Analysis: gap model and next month's projection ──────────────────
+print('Step 4  Analysis')
+df, gm, proj = analysis.run(WORKBOOK)
 
-def run_analysis():
-    print('Step 4  Analysis')
-    df = analysis.load_data(WORKBOOK)
-    gm = analysis.gap_model(df)
-    proj = analysis.projection(df, gm)
-    for line in analysis.summary(df, gm, proj):
-        print(f'        {line}')
-    return df, gm, proj
+# ── Step 5  Charts into Graph/ (file names start with today's date) ──────────
+if not args.no_graphs:
+    print('Step 5  Generating charts')
+    graphs.generate_all(df, gm, proj, GRAPH_DIR, styles_sheet=args.styles)
 
-
-def make_graphs(df, gm, proj, styles_sheet=False):
-    print(f'Step 5  Generating charts → {os.path.relpath(GRAPH_DIR, HERE)}/')
-    graphs.generate_all(df, gm, proj, GRAPH_DIR)
-    if styles_sheet:
-        fig = graphs.projection_styles_sheet(df, gm, proj)
-        graphs.save(fig, GRAPH_DIR, date.today().isoformat(), 'Projection_Styles.png')
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__,
-                                 formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--end', help='last date to scrape, YYYY-MM-DD (default: today)')
-    ap.add_argument('--dry-run', action='store_true', help="scrape and print, don't write")
-    ap.add_argument('--graphs-only', action='store_true', help='skip scraping')
-    ap.add_argument('--no-graphs', action='store_true', help='skip chart generation')
-    ap.add_argument('--styles', action='store_true', help='save the projection styles sheet')
-    args = ap.parse_args()
-
-    os.chdir(HERE)
-    end = datetime.strptime(args.end, '%Y-%m-%d').date() if args.end else date.today()
-
-    if not args.graphs_only:
-        update_workbook(end, args.dry_run)
-    df, gm, proj = run_analysis()
-    if not args.no_graphs:
-        make_graphs(df, gm, proj, args.styles)
-    print('\nDone.')
-
-
-if __name__ == '__main__':
-    main()
+print('\nDone.')
