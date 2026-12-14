@@ -35,6 +35,7 @@ DPI = 160
 
 # How the projection is drawn on chart 7 — see PROJECTION_STYLES below.
 PROJECTION_STYLE = 'candle'
+PROJECTION_HISTORY_MONTHS = 12      # months of history shown before the projection
 SCENARIO_COLOURS = {'High': AMBER, 'Mid': BLUE, 'Low': TEAL}
 
 MONTHS    = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -143,13 +144,12 @@ def _proj_candle(ax, proj, df):
     hi, mid, lo = proj['scenarios']
     x, w = proj['mid_date'], pd.Timedelta(days=8)
     ax.vlines(x, lo['value'] - proj['std'], hi['value'] + proj['std'], colors=SLATE, lw=1.2,
-              zorder=4, label=f"±1 std ({proj['std']:,.0f} c/L)")
+              zorder=4, label='±1 std')
     ax.bar(x, hi['value'] - lo['value'], bottom=lo['value'], width=w * 2, color=BLUE,
            alpha=0.35, edgecolor=BLUE, zorder=5,
-           label=f"{proj['label']} range ({proj['mtd_label']} high / low BFP {lo['bfp']:,.0f} – {hi['bfp']:,.0f}): "
-                 f"{lo['value']:,.0f} – {hi['value']:,.0f} c/L")
+           label=f"{proj['label']} range")
     ax.hlines(mid['value'], x - w, x + w, colors=CHARCOAL, lw=2.4, zorder=6,
-              label=_label(proj, mid))
+              label=f"{proj['label']} mid")
     for s, weight in ((hi, 'normal'), (mid, 'bold'), (lo, 'normal')):
         ax.text(x + w + pd.Timedelta(days=2), s['value'], f"{s['value']:,.0f}",
                 va='center', fontsize=8, color=CHARCOAL, fontweight=weight)
@@ -240,20 +240,29 @@ def gap_history_chart(gm):
     return fig
 
 
+def recent_history(df, months):
+    """The last `months` of data, with the BFP 30-day average worked out on the full
+    history first so it is correct from the first point shown."""
+    df = df.assign(BFP_30d=df[BFP_05].rolling(30, min_periods=1).mean())
+    return df[df['Date'] > df['Date'].max() - pd.DateOffset(months=months)]
+
+
 def draw_history(ax, df):
     ax.plot(df['Date'], df[BFP_05], color=BLUE, lw=1.6, ls='-',
             label='BFP Diesel 0.05%', zorder=3)
     ax.plot(df['Date'], df[G10C], color=AMBER, lw=1.6, ls='--',
-            label='Gauteng 10C (actual)', zorder=3)
-    ax.plot(df['Date'], df[BFP_05].rolling(30, min_periods=1).mean(),
-            color=CHARCOAL, lw=1.6, ls='--', label='BFP 30-day avg', zorder=4)
+            label='Gauteng 10C', zorder=3)
+    ax.plot(df['Date'], df['BFP_30d'], color=CHARCOAL, lw=1.6, ls='--',
+            label='BFP 30-day avg', zorder=4)
 
 
 def projection_chart(df, gm, proj, style=None):
     """Actual BFP & Gauteng 10C, plus next month's implied 10C (see analysis.projection)."""
+    df = recent_history(df, PROJECTION_HISTORY_MONTHS)
     fig, ax = new_fig()
     draw_history(ax, df)
     PROJECTION_STYLES[style or PROJECTION_STYLE](ax, proj, df)
+    ax.set_xlim(df['Date'].min() - pd.Timedelta(days=5), proj['end'] + pd.Timedelta(days=20))
 
     ax.axvspan(proj['start'], proj['end'], color=CHARCOAL, alpha=0.05, zorder=1)
     proj_top = max(sc['value'] for sc in proj['scenarios']) + proj['std']
@@ -264,23 +273,29 @@ def projection_chart(df, gm, proj, style=None):
     ax.set_ylabel('Price (c/litre)', fontsize=10, color=CHARCOAL)
     ax.set_title(f"BFP vs Gauteng 10C — Actual Prices & {proj['label']} Projection",
                  fontsize=13, fontweight='bold', color=CHARCOAL, pad=12)
-    date_xaxis(ax)
-    legend(ax, 'upper left')
+    date_xaxis(ax, interval=1)
+    # Legend under the plot so it never covers the price lines
+    ax.legend(fontsize=8.5, framealpha=0.9, edgecolor=SLATE, facecolor='white', ncol=6,
+              loc='upper center', bbox_to_anchor=(0.5, -0.13))
+    hi, mid, lo = proj['scenarios']
     fig.text(0.5, 0.01,
-             f"Projection gap: {gm['window']}-month avg "
-             f"({analysis.months_label(gm['recent_months'])}) {proj['gap']:,.0f} c/L  ·  "
-             f"Historical avg {gm['mean']:,.0f} c/L, ±1 std {gm['std']:,.0f} c/L  ·  "
+             f"Mid = {proj['mtd_label']} avg BFP {mid['bfp']:,.0f}  ·  "
+             f"Range = {proj['mtd_label']} low – high BFP {lo['bfp']:,.0f} – {hi['bfp']:,.0f}  ·  "
+             f"each + {gm['window']}-month avg gap "
+             f"({analysis.months_label(gm['recent_months'])}) {proj['gap']:,.0f} c/L\n"
+             f"Historical avg gap {gm['mean']:,.0f} c/L, ±1 std {gm['std']:,.0f} c/L  ·  "
              f"Data to {proj['last_date']:%d %b %Y}",
-             ha='center', fontsize=8, color=SLATE, style='italic')
+             ha='center', fontsize=8, color=SLATE, style='italic', linespacing=1.6)
+    fig.set_size_inches(FIG_W, FIG_H + 0.6)
     fig.tight_layout(pad=1.8)
-    fig.subplots_adjust(bottom=0.14)
+    fig.subplots_adjust(bottom=0.2)
     return fig
 
 
 def projection_styles_sheet(df, gm, proj, months_shown=6):
     """Every projection style side by side, zoomed in on the recent months."""
     fig, axes = plt.subplots(2, 3, figsize=(18, 10), facecolor='#FAFAFA')
-    recent = df[df['Date'] > df['Date'].max() - pd.DateOffset(months=months_shown)]
+    recent = recent_history(df, months_shown)
     for ax, (name, draw) in zip(axes.flat, PROJECTION_STYLES.items()):
         style_ax(ax)
         draw_history(ax, recent)

@@ -67,7 +67,7 @@ Each CEF daily PDF has a **BASIC FUEL PRICE** row and a **WHOLESALE PRICE** row 
 |---|---|
 | Chart 1 / 2 | Seasonal: BFP vs wholesale for Diesel 0.05% and 0.005%, previous year vs current year |
 | Chart 6 | Monthly gap: Gauteng 10C minus the month's average BFP, with mean, median and ±1 std band |
-| Chart 7 | BFP and Gauteng 10C history, plus next month's implied pump price: the month-to-date high, average (mid) and low BFP, plus the average gap of the last 3 complete months. The look is set by `PROJECTION_STYLE` in `graphs.py`; `python main.py --styles` saves a sheet comparing them |
+| Chart 7 | BFP and Gauteng 10C over the last 12 months (`PROJECTION_HISTORY_MONTHS`), plus next month's implied pump price: the month-to-date high, average (mid) and low BFP, plus the average gap of the last 3 complete months. The look is set by `PROJECTION_STYLE` in `graphs.py`; `python main.py --styles` saves a sheet comparing them |
 | Chart 8 | Implied price (BFP + average gap) against the actual Gauteng 10C |
 
 Months with an abnormal gap are left out of the baseline via `EXCLUDED_MONTHS` in `analysis.py`
