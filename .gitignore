@@ -1,0 +1,24 @@
+# Archive of the previous manual workflow
+0ld/
+
+# Generated output
+Graph/
+backups/
+*.tmp
+
+# Excel lock files
+~$*
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+.claude/
