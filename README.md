@@ -4,7 +4,7 @@ Scrapes the daily Basic Fuel Price (BFP) and wholesale prices that the
 [Central Energy Fund](https://cefgroup.co.za) publishes as PDFs, keeps a running
 history in Excel, and charts how the regulated Gauteng pump price tracks the BFP.
 
-![BFP vs Gauteng 10C with next-month projection](docs/projection.png)
+![BFP vs Gauteng 10C with next-month projection](docs/chart7_projection.png)
 
 ## Run
 
@@ -73,7 +73,7 @@ Each CEF daily PDF has a **BASIC FUEL PRICE** row and a **WHOLESALE PRICE** row 
 Months with an abnormal gap are left out of the baseline via `EXCLUDED_MONTHS` in `analysis.py`
 (currently March 2026).
 
-![Monthly gap history](docs/gap.png)
+![Monthly gap history](docs/chart6_gap.png)
 
 ## License
 
